@@ -1,10 +1,18 @@
 # First Time Setup
 
-Everything you need to go from a fresh clone to a green toolchain and the app running in your browser. Phone setup is separate, see [Dev Flow](Dev-Flow) once you're done here.
+Everything you need to go from a fresh clone to a working dev environment. Three sections, take what applies to you:
+
+- **PC (web toolchain)**: everyone does this one. Green toolchain, app in the browser.
+- **Android on-device (Windows PC)**: only if you're deploying to a physical Android phone.
+- **iOS Simulator (the Mac)**: only if you're working on the Mac.
+
+Once your environment is set up, the daily workflow lives in [Dev Flow](Dev-Flow).
 
 ---
 
-## Prerequisites
+## PC: web toolchain
+
+### Prerequisites
 
 **Install Node 24 LTS.** The toolchain has a hard floor of Node 22.12 (Vite 8, ESLint 10, and the Capacitor CLI all require it), so the current LTS is the safe pick:
 
@@ -17,11 +25,9 @@ Check with `node -v` in a fresh terminal. If it still shows an old version, you 
 > [!IMPORTANT]
 > Do not skip the Node upgrade and hope for the best. npm silently skips optional dependencies whose engine check fails, which breaks the install in a way that only shows up later (see the FAQ at the bottom).
 
-**Have git.** That's it. Android Studio and Xcode are only needed for on-device work and are covered in [Dev Flow](Dev-Flow).
+**Have git.** That's it for the web toolchain. Android Studio and Xcode are only needed for on-device work and have their own sections below.
 
----
-
-## Get it running
+### Get it running
 
 **Clone and install:**
 
@@ -48,6 +54,68 @@ npm run dev
 ```
 
 Open http://localhost:5173 and you should see the ODIN home screen.
+
+---
+
+## Android on-device (Windows PC)
+
+What you need: a phone running Android 7 or newer (the app's minSdk is API 24), the phone and PC on the same Wi-Fi, and about 20 minutes (mostly SDK downloads).
+
+**Install Android Studio:**
+
+```powershell
+winget install Google.AndroidStudio
+```
+
+Capacitor 8's floor is Android Studio 2025.2.1; whatever winget gives you today is newer than that. On first launch pick the **Standard** setup and let the wizard run. It installs the Android SDK (API 36, which is what the project compiles against), the platform tools, and a bundled JDK. You don't install Java separately.
+
+**Open the repo's `android/` folder in Android Studio once.** File > Open, pick `odin_web/android` (the `android` folder itself, not the repo root). Let the Gradle sync finish; the first one downloads the Gradle distribution and takes a few minutes. This also writes `android/local.properties` with your SDK path, which terminal builds need too.
+
+**Put the phone in developer mode.** Settings > About phone > tap **Build number** seven times. Then in the new Developer options menu, enable **USB debugging**. Plug the phone into the PC and tap **Allow** on the trust prompt.
+
+**Wire up terminal builds.** Set two environment variables so `npm run rebuild:phone` can build and deploy without opening Studio (System Properties > Environment Variables, or):
+
+```powershell
+setx ANDROID_HOME "$env:LOCALAPPDATA\Android\Sdk"
+setx JAVA_HOME "C:\Program Files\Android\Android Studio\jbr"
+```
+
+`JAVA_HOME` points at Android Studio's bundled JDK, so there's still nothing extra to install. Optionally add `%ANDROID_HOME%\platform-tools` to PATH so `adb devices` works for debugging. Open a fresh terminal afterwards; `setx` doesn't touch the one you're in.
+
+**Install the dev app:**
+
+```powershell
+npm run rebuild:phone
+```
+
+It prints the dev server URL it baked in, syncs the native project, builds, and installs to your connected phone. If the terminal build gives you trouble, the fallback needs no environment variables at all: `npm run rebuild:phone -- --sync-only`, then hit Run in Android Studio with your phone selected as the target.
+
+From here the daily loop is two commands away, see [Dev Flow](Dev-Flow).
+
+---
+
+## iOS Simulator (the Mac, macOS 15)
+
+**Install Node 24 LTS** (nvm or Homebrew, your call), then clone and install exactly like the PC section: `npm install`, then the three sanity gates. Same engine floor, Node 22.13+.
+
+**Install Xcode 26, but read this first.** Capacitor 8 requires Xcode 26 as a minimum, and Xcode 26 has a macOS catch:
+
+- Xcode 26.0 and 26.1 run on **macOS Sequoia 15.6 or later**.
+- Xcode 26.2+ requires **macOS Tahoe 26**.
+
+So on a macOS 15 Mac: update to at least 15.6 (About This Mac > Software Update), and if the App Store's Xcode refuses to install because it wants macOS 26, grab Xcode 26.0 or 26.1 from https://developer.apple.com/download/all/ instead (free Apple ID is enough; no paid developer account needed for Simulator work).
+
+**Launch Xcode once.** Accept the license and let it install the iOS platform / Simulator runtime when it offers. That's the whole native toolchain; the project uses Swift Package Manager, so CocoaPods is not needed.
+
+**Build into the Simulator:**
+
+```bash
+npm run rebuild:phone
+```
+
+On macOS it defaults to iOS and bakes `localhost:5173` as the dev URL (the Simulator shares the Mac's network, so localhost just works). It syncs, builds, and asks which Simulator to run on. No signing, no provisioning.
+
+Daily loop from here: plain `npm run dev` and work, see [Dev Flow](Dev-Flow).
 
 ---
 

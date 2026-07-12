@@ -8,7 +8,7 @@ There are exactly two loops, and knowing which one you're in is the whole game:
 flowchart TD
     change[You changed something] --> what{What kind of change?}
     what -->|Vue / TS / CSS / assets| web[Web loop: just save.<br/>HMR updates browser and phone.]
-    what -->|Added, removed, or updated a Capacitor plugin<br/>or edited capacitor.config.ts| native[Native loop: npx cap sync,<br/>rebuild, reinstall on device.]
+    what -->|Added, removed, or updated a Capacitor plugin<br/>or edited capacitor.config.ts| native[Native loop:<br/>npm run rebuild:phone]
     what -->|AndroidManifest / gradle / Info.plist| native
 ```
 
@@ -40,9 +40,6 @@ The pre-commit hook runs lint-staged plus typecheck anyway, but running them you
 
 ## Going from PC to phone
 
-> [!NOTE]
-> This loop is the plan of record from epic 01 Task 2 (ODI-6) and is not wired up yet: there is no `android/` or `ios/` project in the repo and the `dev:phone` / `rebuild:phone` scripts don't exist. The mechanics below are decided; the commands land with that task. Remove this note when they do.
-
 The trick that makes it seamless: the dev Capacitor config points the installed app at your PC instead of at bundled assets.
 
 ```mermaid
@@ -60,19 +57,39 @@ sequenceDiagram
 
 **One-time setup:**
 
-- Same Wi-Fi network as the PC, and find your PC's LAN IP with `ipconfig` (the IPv4 address on your active adapter).
-- Vite must listen on the network (`server.host: true` in the Vite config) and the dev Capacitor config sets `server.url` to `http://<pc-ip>:5173` with `cleartext: true` (plain HTTP is fine for dev, Android blocks it otherwise).
-- Build and install the debug app once (Android Studio or adb).
+- Environment ready per [First Time Setup](First-Time-Setup#android-on-device-windows-pc): Android Studio + SDK installed, phone in developer mode with USB debugging, `ANDROID_HOME` / `JAVA_HOME` set.
+- Phone on the same Wi-Fi network as the PC.
+- **Build and install the dev app once:**
+
+  ```powershell
+  npm run rebuild:phone
+  ```
+
+  This bakes your PC's dev server URL into the app (it auto-detects your LAN IP via the routing table and prints what it picked), syncs the native project, then builds and installs via `cap run`. If the printed IP looks wrong, override it: set `ODIN_DEV_SERVER_URL` to `http://<pc-ip>:5173` and rerun. Prefer installing from Android Studio yourself? Add `--sync-only` and hit Run in Studio.
+
 - First launch: if Windows Firewall asks, allow Node on private networks, otherwise the phone can't reach port 5173.
 
-**The daily loop after that:** `npm run dev` on the PC, unlock the phone, work. Saves hot-reload straight to the device.
+**The daily loop after that:**
+
+```powershell
+npm run dev:phone
+```
+
+That's `vite --host`, so the dev server listens on the LAN. Unlock the phone, work. Saves hot-reload straight to the device.
 
 ### iOS (Simulator on the Mac)
 
-Even simpler: the Simulator shares the Mac's network namespace, so `server.url` can point at plain `localhost:5173`. Simulator builds need no signing and no Apple Developer account. Real-iPhone verification is deferred until hardware exists.
+Even simpler: the Simulator shares the Mac's network namespace, so the baked URL is plain `localhost:5173` and the regular `npm run dev` is enough (no `--host` needed). Simulator builds need no signing and no Apple Developer account. Environment install (Node, Xcode 26 and its macOS 15 catch) is in [First Time Setup](First-Time-Setup#ios-simulator-the-mac-macos-15).
+
+```bash
+npm run rebuild:phone        # defaults to ios on macOS, bakes localhost:5173
+npm run dev                  # then just work
+```
+
+Real-iPhone verification is deferred until hardware exists.
 
 > [!IMPORTANT]
-> The LAN `server.url` lives in the dev config only. A shipped build pointing at someone's PC is a bricked app, so the production Capacitor config must never contain `server.url`.
+> The dev URL only exists when `rebuild:phone` sets `ODIN_DEV_SERVER_URL`. A plain `npx cap sync` (what a release build runs) writes a config with no `server.url`, and the baked `capacitor.config.json` inside `android/` and `ios/` is git-ignored. A shipped build pointing at someone's PC is a bricked app; this setup makes that a two-mistake failure instead of a one-mistake one.
 
 ---
 
@@ -81,9 +98,9 @@ Even simpler: the Simulator shares the Mac's network namespace, so `server.url` 
 | You changed | What to do |
 |---|---|
 | `.vue`, `.ts`, CSS, assets | Nothing. HMR handles it in browser and on phone. |
-| Installed, removed, or bumped a Capacitor plugin | `npx cap sync`, rebuild, reinstall on device. |
-| `capacitor.config.ts` | `npx cap sync`, rebuild, reinstall. |
-| `AndroidManifest.xml`, gradle files, `Info.plist` | Native rebuild and reinstall. |
+| Installed, removed, or bumped a Capacitor plugin | `npm run rebuild:phone` (or `npm run rebuild:phone ios` on the Mac). |
+| `capacitor.config.ts` | Same, `npm run rebuild:phone`. |
+| `AndroidManifest.xml`, gradle files, `Info.plist` | Same, `npm run rebuild:phone`. |
 
 If the phone behaves like your change never happened and it's on the right-hand rows, you skipped the native loop.
 
@@ -93,7 +110,11 @@ If the phone behaves like your change never happened and it's on the right-hand 
 
 ### HMR isn't reaching my phone
 
-In order of likelihood: phone and PC on different networks (guest Wi-Fi counts as different), Windows Firewall blocking inbound 5173, Vite not listening on the network (`server.host` unset), or the dev server simply isn't running.
+In order of likelihood: phone and PC on different networks (guest Wi-Fi counts as different), Windows Firewall blocking inbound 5173, you ran `npm run dev` instead of `npm run dev:phone` (plain dev doesn't listen on the LAN), or the dev server simply isn't running.
+
+### rebuild:phone baked a weird IP
+
+The script asks the OS routing table for your outbound address, which skips VirtualBox/WSL/Hyper-V virtual adapters, but VPNs can still win the route. It prints the URL it picked; if the phone can't reach it, set `ODIN_DEV_SERVER_URL` to `http://<pc-ip>:5173` (get the IP from `ipconfig`) and rerun.
 
 ### The app white-screens right after I added a plugin
 
