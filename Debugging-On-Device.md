@@ -1,30 +1,12 @@
 # Debugging on Device
 
-The phone has no console you can read. When the app runs on the phone, its `console.*` output, network activity, and errors are all viewed from the PC, not the phone. There are two ways in, and you will use both:
+The phone has no console you can read. When the app runs on the phone, its `console.*` output and errors are viewed from the PC over adb, not on the phone itself.
 
-- **chrome://inspect** gives you full Chrome DevTools attached to the phone's WebView: console, network, elements, the works. This is the one you want most of the time.
-- **adb logcat** is the raw Android log stream in a terminal. Reach for it when you need output from the very first millisecond of startup, or when the WebView refuses to show up in the inspector.
-
-Both need the phone connected by USB with USB debugging on (same as [First Time Setup](First-Time-Setup#android-on-device-windows-pc)) and a dev build installed via `npm run rebuild:phone`. Release builds are not debuggable on purpose, so only the dev build appears.
+You need the phone connected (USB, or wireless adb) with USB debugging on (same as [First Time Setup](First-Time-Setup#android-on-device-windows-pc)) and a dev build installed via `npm run rebuild:phone`.
 
 ---
 
-## chrome://inspect (Chrome DevTools)
-
-**Plug the phone in and launch the app.** The WebView has to be alive to show up.
-
-**Open `chrome://inspect/#devices` in Chrome on the PC.** Keep "Discover USB devices" checked. The phone appears by name; accept the USB debugging prompt on the phone the first time.
-
-**Find the Odin WebView in the list and click `inspect`.** A normal DevTools window opens, attached to the running app. The Console tab works exactly like it does in the browser, and you can run expressions against the live app.
-
-> [!TIP]
-> Turn on "Preserve log" in the Console before you relaunch the app, otherwise the startup messages (including the database line below) get wiped the instant the WebView reloads and you will miss them.
-
-A DevTools window survives an HMR reload but not a full relaunch (kill and reopen drops the connection). Just click `inspect` again.
-
----
-
-## adb logcat (terminal firehose)
+## adb logcat
 
 Capacitor bridges the app's `console.*` output into logcat under the tag `Capacitor/Console`, so the app's own logs are:
 
@@ -73,7 +55,7 @@ adb connect 10.0.0.x:CONN_PORT   # the port on the Wireless debugging main scree
 
 ## Example: did the database actually migrate?
 
-The database is created and migrated on the device at startup, and there is no UI for it yet, so the only signal is a log line. Launch the app with either tool above attached and watch for:
+The database is created and migrated on the device at startup, and there is no UI for it yet, so the only signal is a log line. Launch the app with logcat running and watch for:
 
 ```
 [odin-db] ready, migrations applied this start: 1
