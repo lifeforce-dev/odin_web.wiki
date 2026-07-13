@@ -36,6 +36,29 @@ npm run typecheck   # vue-tsc
 
 The pre-commit hook runs lint-staged plus typecheck anyway, but running them yourself first beats finding out mid-commit.
 
+One browser caveat: there is no database in the browser. The app boots, logs a warning, and data features stay off; real data lives in on-device SQLite only. Anything database-shaped gets verified with the vitest suite (which runs the real schema and migrations against a local SQLite file) or on the phone.
+
+---
+
+## Changing the database schema
+
+The schema is code: `src/db/schema.ts` (Drizzle). Migrations are generated from it, bundled into the app, and applied automatically at startup, so there is no migration step to run on the phone.
+
+The loop:
+
+```powershell
+# 1. Edit src/db/schema.ts
+npm run db:generate   # 2. writes a new migration into src/db/migrations/
+npm run test          # 3. the db tests run the REAL migrations against real SQLite
+```
+
+Then relaunch the app on the phone (kill it and reopen; startup applies anything pending and logs `[odin-db] ready, migrations applied this start: N`). See [Debugging on Device](Debugging-On-Device) for how to watch that line.
+
+Two rules that keep this safe:
+
+- Never edit anything under `src/db/migrations/` by hand except `migrations.d.ts`. The folder is generated output (and lint-ignored for that reason); the schema file is the source of truth.
+- Migrations are append-only once a build with them has ever run on a device. Regenerating from scratch was fine before v1 shipped anywhere, but from now on a schema change means a NEW migration on top, or an installed phone's database has already recorded the old history and will refuse yours.
+
 ---
 
 ## Going from PC to phone
@@ -98,6 +121,7 @@ Real-iPhone verification is deferred until hardware exists.
 | You changed | What to do |
 |---|---|
 | `.vue`, `.ts`, CSS, assets | Nothing. HMR handles it in browser and on phone. |
+| `src/db/schema.ts` | `npm run db:generate`, then relaunch the app on the phone. Still the web loop; migrations apply at startup. |
 | Installed, removed, or bumped a Capacitor plugin | `npm run rebuild:phone` (or `npm run rebuild:phone ios` on the Mac). |
 | `capacitor.config.ts` | Same, `npm run rebuild:phone`. |
 | `AndroidManifest.xml`, gradle files, `Info.plist` | Same, `npm run rebuild:phone`. |
@@ -140,3 +164,7 @@ You ran the web loop when the change needed the native loop. `npx cap sync`, reb
 ### Does editing a component need anything on the phone side?
 
 No. If it's web code, the phone is just a browser. Save and look at it.
+
+### How do I see console logs or errors on the phone?
+
+You read them on the PC, not the phone: Chrome DevTools over `chrome://inspect`, or `adb logcat` in a terminal. Full walkthrough, plus how to confirm the database migrated at startup, in [Debugging on Device](Debugging-On-Device).
