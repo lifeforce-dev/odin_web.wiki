@@ -112,6 +112,23 @@ If the phone behaves like your change never happened and it's on the right-hand 
 
 In order of likelihood: phone and PC on different networks (guest Wi-Fi counts as different), Windows Firewall blocking inbound 5173, you ran `npm run dev` instead of `npm run dev:phone` (plain dev doesn't listen on the LAN), or the dev server simply isn't running.
 
+### Do I need the USB cable every time?
+
+No. The cable is only for installing the app (the native loop). The daily web loop is pure Wi-Fi: the installed app loads the dev server over the LAN, so once it's on the phone you can unplug. The cable comes back out only when `rebuild:phone` needs to reinstall.
+
+### rebuild:phone says "Invalid target ID" or only offers an emulator
+
+First check `adb devices`. If your phone is missing: cable, USB debugging, or the trust prompt. If your phone is listed but there's also a phantom entry like `emulator-5562  offline` that isn't a real emulator, that phantom is the problem: adb scans localhost ports 5554-5585 looking for emulators, and any unrelated program listening in that range (on the first dev PC it was a preinstalled daemon on port 5563) becomes a phantom device that poisons the device listing Capacitor relies on, so `cap run` can't see your real phone.
+
+The fix is capping adb's scan below the squatter:
+
+```powershell
+setx ADB_LOCAL_TRANSPORT_MAX_PORT 5560
+adb kill-server
+```
+
+Then restart Android Studio if it's open. Studio silently resurrects the adb server with the environment Studio was launched with, so until you restart it, it keeps bringing the phantom back. The rebuild script also sets this cap for any adb server it starts itself, but it can't fix a poisoned server that's already running.
+
 ### rebuild:phone baked a weird IP
 
 The script asks the OS routing table for your outbound address, which skips VirtualBox/WSL/Hyper-V virtual adapters, but VPNs can still win the route. It prints the URL it picked; if the phone can't reach it, set `ODIN_DEV_SERVER_URL` to `http://<pc-ip>:5173` (get the IP from `ipconfig`) and rerun.
