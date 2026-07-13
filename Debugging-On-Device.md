@@ -26,19 +26,48 @@ A DevTools window survives an HMR reload but not a full relaunch (kill and reope
 
 ## adb logcat (terminal firehose)
 
-```
-adb logcat -s chromium:I
-```
-
-WebView console output lands under the `chromium` tag, so `-s chromium:I` silences everything else and keeps console messages at Info and above. To hunt for one line from PowerShell:
+Capacitor bridges the app's `console.*` output into logcat under the tag `Capacitor/Console`, so the app's own logs are:
 
 ```
-adb logcat -s chromium:I | Select-String "odin-db"
+adb logcat -s Capacitor/Console:I
 ```
 
-If nothing shows under `chromium` on your Android version, drop the tag filter and grep the whole stream: `adb logcat | Select-String "odin"`.
+One trap that wastes time: do not filter on the package name. `adb logcat | Select-String "odin"` matches `com.lifeforce.odin` in thousands of unrelated system lines (window manager, package manager, activity lifecycle) and buries the handful you want. The app prefixes its own console logs with a bracket tag (`[odin-db]`, `[odin]`), so grep the bracket instead:
 
-`adb devices` should list the phone. If it does not, or a phantom `emulator-55xx offline` shows up alongside it, that is the adb-port gotcha covered in [Dev Flow](Dev-Flow#rebuildphone-says-invalid-target-id-or-only-offers-an-emulator).
+```
+adb logcat | Select-String "\[odin"
+```
+
+That catches the app's console lines and nothing else. `adb devices` should list the phone; if it does not, or a phantom `emulator-55xx offline` shows up alongside it, that is the adb-port gotcha covered in [Dev Flow](Dev-Flow#rebuildphone-says-invalid-target-id-or-only-offers-an-emulator).
+
+### Capturing to a file
+
+logcat on the phone is an in-memory ring buffer, not a file you can open. You materialize it on the PC. For a clean snapshot around one launch:
+
+```
+adb logcat -c                              # clear the buffer
+# relaunch the app on the phone
+adb logcat -d | Select-String "\[odin" > "$env:USERPROFILE\Desktop\odin.log"
+```
+
+`-c` clears the buffer and `-d` dumps what is currently in it and exits (no live stream to Ctrl+C), so you get exactly one launch. For a live file that an editor auto-reloads as it grows, tee instead of redirect:
+
+```
+adb logcat | Select-String "\[odin" | Tee-Object "$env:USERPROFILE\Desktop\odin.log"
+```
+
+VSCode reloads a file you have open when it changes on disk (as long as you have not edited the buffer), so that tee is your "watch it in a text editor."
+
+### Reading logs without the cable
+
+adb runs over Wi-Fi too, which frees both logcat and chrome://inspect from the USB tether. On the phone, Developer options > Wireless debugging > on. Pairing and connecting are two separate steps on two different ports:
+
+```
+adb pair 10.0.0.x:PAIR_PORT      # the port shown in the pairing-code dialog
+adb connect 10.0.0.x:CONN_PORT   # the port on the Wireless debugging main screen
+```
+
+`adb pair` alone leaves you paired but not attached, and logcat stays silent until `adb connect` lands. After connecting, `adb devices` lists `10.0.0.x:CONN_PORT  device`. Wireless connections drop when the phone sleeps or changes networks; rerun `adb connect` to get back in.
 
 ---
 
