@@ -161,6 +161,10 @@ The script asks the OS routing table for your outbound address, which skips Virt
 
 You ran the web loop when the change needed the native loop. `npx cap sync`, rebuild, reinstall.
 
+### The app white-screens the first time I open it after install
+
+Different cause than the plugin one above: the installed shell has no retry logic. It tries to load the baked dev server URL exactly once, and if `npm run dev` (or `npm run dev:phone` on Android) is not up yet, it just sits blank forever. `rebuild:phone` itself does not need the dev server running to build and install, so this happens if you open the app before starting the server. Fix: start the dev server, then kill the app from the app switcher and relaunch it.
+
 ### Does editing a component need anything on the phone side?
 
 No. If it's web code, the phone is just a browser. Save and look at it.
