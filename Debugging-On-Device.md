@@ -49,7 +49,24 @@ adb pair 10.0.0.x:PAIR_PORT      # the port shown in the pairing-code dialog
 adb connect 10.0.0.x:CONN_PORT   # the port on the Wireless debugging main screen
 ```
 
-`adb pair` alone leaves you paired but not attached, and logcat stays silent until `adb connect` lands. After connecting, `adb devices` lists `10.0.0.x:CONN_PORT  device`. Wireless connections drop when the phone sleeps or changes networks; rerun `adb connect` to get back in.
+`adb pair` alone leaves you paired but not attached, and logcat stays silent until `adb connect` lands. After connecting, `adb devices` lists `10.0.0.x:CONN_PORT  device`.
+
+### Reconnecting after a drop
+
+Wireless connections drop when the phone sleeps or changes networks, and the reconnect has a trap that bites reliably. Two things happen on every drop:
+
+- The phone picks a new connect port. The `ip:port` you connected to last time is dead; the Wireless debugging screen shows the current one.
+- adb keeps the dead endpoint in its device list as `offline`. After you `adb connect` to the new port, the list holds two entries for the same phone, and every bare adb command fails with `error: more than one device/emulator`. logcat just prints `- waiting for device -` first, which makes it look like a phone problem. It is not; it is the stale list entry.
+
+So a full reconnect looks like:
+
+```
+adb devices                       # spot the stale twin: 10.0.0.x:OLD_PORT  offline
+adb disconnect 10.0.0.x:OLD_PORT  # drop it; bare `adb disconnect` drops every wireless endpoint
+adb connect 10.0.0.x:NEW_PORT     # port from the Wireless debugging screen, new after every drop
+```
+
+Once `adb devices` is back to a single `device` line, bare `adb logcat` works again. If you would rather not tend the list, pin commands to one endpoint instead: `adb -s 10.0.0.x:NEW_PORT logcat`.
 
 ---
 
