@@ -165,6 +165,27 @@ You ran the web loop when the change needed the native loop. `npx cap sync`, reb
 
 Different cause than the plugin one above: the installed shell has no retry logic. It tries to load the baked dev server URL exactly once, and if `npm run dev` (or `npm run dev:phone` on Android) is not up yet, it just sits blank forever. `rebuild:phone` itself does not need the dev server running to build and install, so this happens if you open the app before starting the server. Fix: start the dev server, then kill the app from the app switcher and relaunch it.
 
+### How do I wipe the app's data and start fresh?
+
+All state lives in the app's on-device SQLite database, so clearing app data IS the reset. Migrations rerun on the next launch and you are back to a first-run app.
+
+**Android (real device):**
+
+```powershell
+adb shell pm clear com.lifeforce.odin
+```
+
+This wipes data in place without uninstalling, which matters in dev: the installed shell keeps its baked dev server URL, so there is no `rebuild:phone` afterward. Just relaunch the app.
+
+**iOS (Simulator):**
+
+```bash
+xcrun simctl uninstall booted com.lifeforce.odin
+npm run rebuild:phone
+```
+
+The Simulator has no data-only clear, so it is uninstall and reinstall (the rebuild re-bakes `localhost:5173`). Long-pressing the app icon in the Simulator and deleting it does the same thing if you prefer the mouse.
+
 ### Does editing a component need anything on the phone side?
 
 No. If it's web code, the phone is just a browser. Save and look at it.
